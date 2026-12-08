@@ -123,7 +123,7 @@ final class ProfilePage {
                 + '|' + valueOf(labelled(list, "卡券")) + '|' + (labelled(list, "地址") != null)
                 + '|' + (labelled(list, "课程表") != null) + '|' + (labelled(list, "投诉反馈") != null)
                 + '|' + unread() + '|' + hasUnpaid + '|' + System.identityHashCode(avatarSource())
-                + '|' + (certify() != null);
+                + '|' + (certify() != null) + '|' + (wallet != null);
         if (!state.equals(shown)) {
             shown = state;
             // 头像只在重建时复制一份
@@ -169,7 +169,13 @@ final class ProfilePage {
         column.addView(person, Ui.cardParams(context));
 
         LinearLayout money = Ui.card(context);
-        entry(money, list, "钱包", Glyph.wallet(0xFF1F9D49), 0xFF1F9D49);
+        if (labelled(list, "钱包") != null) {
+            entry(money, list, "钱包", Glyph.wallet(0xFF1F9D49), 0xFF1F9D49);
+        } else {
+            // 钱包、首页的饮水入口都要在列表里选过所在大学才会出现，用定位带出的学校不算
+            Ui.row(money, Glyph.wallet(0xFF1F9D49), 0xFF1F9D49, "钱包", "先选所在大学",
+                    v -> Hook.chooseCampus(v.getContext()));
+        }
         entry(money, list, "卡券", Glyph.ticket(0xFFD97A00), 0xFFD97A00);
         entry(money, list, "地址", Glyph.pin(0xFFE0352B), 0xFFE0352B);
         add(money);

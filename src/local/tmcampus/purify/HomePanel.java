@@ -45,13 +45,9 @@ final class HomePanel extends LinearLayout {
      * 把 host 原有内容换成面板。url 为 null 表示该入口不存在。首页数据先给缓存再给联网结果，
      * 入口没变时保留原面板，重建会闪一下。
      */
-    /** 面板上“选择所在大学”一行点开的地址，由调用方识别。 */
-    static final String CHOOSE_CAMPUS = "tm-purify:choose-campus";
-
-    /** @param needsCampus 首页数据里没有饮水入口，多半是还没选所在大学，加一行提示 */
-    static void install(ViewGroup host, String scanUrl, String waterUrl, boolean needsCampus,
-            Consumer<String> open, DeviceList.Actions actions) {
-        String entries = scanUrl + "|" + waterUrl + "|" + needsCampus;
+    static void install(ViewGroup host, String scanUrl, String waterUrl, Consumer<String> open,
+            DeviceList.Actions actions) {
+        String entries = scanUrl + "|" + waterUrl;
         HomePanel panel = host.findViewWithTag(TAG);
         if (panel != null && !panel.entries.equals(entries)) {
             host.removeView(panel);
@@ -68,17 +64,17 @@ final class HomePanel extends LinearLayout {
         // 入口列表为空时应用会把整个入口区收起来，面板跟着看不见
         host.setVisibility(VISIBLE);
         if (panel == null) {
-            panel = new HomePanel(host.getContext(), scanUrl, waterUrl, needsCampus, open, actions);
+            panel = new HomePanel(host.getContext(), scanUrl, waterUrl, open, actions);
             host.addView(panel, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
             panel.sizeBeforeFirstDraw();
         }
     }
 
-    private HomePanel(Context context, String scanUrl, String waterUrl, boolean needsCampus,
-            Consumer<String> open, DeviceList.Actions actions) {
+    private HomePanel(Context context, String scanUrl, String waterUrl, Consumer<String> open,
+            DeviceList.Actions actions) {
         super(context);
-        entries = scanUrl + "|" + waterUrl + "|" + needsCampus;
+        entries = scanUrl + "|" + waterUrl;
         setTag(TAG);
         setOrientation(VERTICAL);
         // 列表项自带 12dp 左右边距，这里补到 16dp
@@ -95,11 +91,6 @@ final class HomePanel extends LinearLayout {
                     new FrameLayout.LayoutParams(dp(SCAN_SIZE), dp(SCAN_SIZE), Gravity.CENTER));
         }
         addView(center, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
-        if (needsCampus) {
-            LayoutParams params = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-            params.bottomMargin = dp(8);
-            addView(campusCard(open), params);
-        }
         if (waterUrl != null) {
             // 字体放大时卡片随文字长高
             waterCard = waterCard(waterUrl, open);
@@ -250,33 +241,6 @@ final class HomePanel extends LinearLayout {
         card.addView(icon(Glyph.chevron(0xFFB4B4BA)), new LayoutParams(dp(24), dp(24)));
 
         makeAction(card, "校园饮水", url, open);
-        return card;
-    }
-
-    /** 应用按所选大学下发饮水、钱包等服务，用定位自动带出的学校不算选过。 */
-    private View campusCard(Consumer<String> open) {
-        Context context = getContext();
-        LinearLayout card = new LinearLayout(context);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(16), dp(12), dp(14), dp(12));
-        GradientDrawable surface = Ui.round(Ui.CARD, dp(18));
-        surface.setStroke(1, 0xE6FFFFFF);
-        card.setBackground(Ui.pressable(surface));
-        card.setClipToOutline(true);
-
-        card.addView(Ui.badge(context, Glyph.pin(0xFFD97A00), 0xFFD97A00), new LayoutParams(dp(36), dp(36)));
-        LinearLayout texts = new LinearLayout(context);
-        texts.setOrientation(VERTICAL);
-        TextView title = Ui.text(context, "选择所在大学", 17, Ui.TEXT);
-        title.getPaint().setFakeBoldText(true);
-        texts.addView(title);
-        texts.addView(Ui.text(context, "选好才有饮水和钱包，请在列表里选，不要用定位", 13, Ui.SECONDARY));
-        LayoutParams grow = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1);
-        grow.setMarginStart(dp(12));
-        card.addView(texts, grow);
-        card.addView(icon(Glyph.chevron(0xFFB4B4BA)), new LayoutParams(dp(20), dp(20)));
-
-        makeAction(card, "选择所在大学，选好才有饮水和钱包", CHOOSE_CAMPUS, open);
         return card;
     }
 

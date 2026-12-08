@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 TOOLS="$SDK/build-tools/35.0.0"
 ANDROID_JAR="$SDK/platforms/android-36/android.jar"
-APK=TmCampusPurify-5.3.apk
+APK=TmCampusPurify-5.4.apk
 
 rm -rf build
 mkdir -p build/stubs build/classes build/dex

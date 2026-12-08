@@ -35,7 +35,7 @@ import java.util.List;
 final class SettingsEntry {
     private static final String TAG = "tm-campus-purify-entry";
     /** 模块资源在目标进程里读不到，版本号写在这里，和 AndroidManifest 一致。 */
-    private static final String VERSION = "5.3";
+    private static final String VERSION = "5.4";
     private static final int TEXT = 0xFF191919;
     private static final int SECONDARY = 0xFF7A7A7A;
 
