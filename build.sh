@@ -22,7 +22,7 @@ javac -encoding utf-8 --release 17 -Xlint:deprecation -d build/classes \
 (cd build/dex && zip -q ../unsigned.apk classes*.dex)
 "$TOOLS/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
 
-# 本地自签名；保留 sign.keystore 才能覆盖安装后续版本
+# 用仓库里的公开签名，各人构建的包可以互相覆盖安装；没有时才新建
 [ -f sign.keystore ] || keytool -genkeypair -keystore sign.keystore -storepass android \
     -keypass android -alias purify -keyalg RSA -keysize 2048 -validity 10000 -dname CN=TmCampusPurify
 "$TOOLS/apksigner" sign --ks sign.keystore --ks-pass pass:android --out "$APK" build/aligned.apk
