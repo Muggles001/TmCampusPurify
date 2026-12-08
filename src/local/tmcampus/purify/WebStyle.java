@@ -201,7 +201,7 @@ final class WebStyle {
               // 设备使用页：插画换成黑猫接水。按钮和说明的下沿停在屏高 89% 处，方便单手按；
               // 插画占掉上面的余量，到了上限还有富余就在插画下方留白
               var fit = function () {
-                if (!root.classList.contains('tm-ios')) return;
+                if (document.hidden || !root.classList.contains('tm-ios')) return;
                 var art = document.querySelector('[class*="deviceImageBox--"]');
                 var button = document.querySelector('[class*="bottomButtonBox--"]');
                 if (!art || !button) return;

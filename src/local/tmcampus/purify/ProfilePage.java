@@ -254,8 +254,22 @@ final class ProfilePage {
         }
     }
 
+    private TextView certifyView;
+    private long certifySearched;
+
+    /** 每次核对都会问，整页遍历较慢：找到过就核对那一个，没找到时隔一会儿才重找。 */
     private TextView certify() {
-        return containing(root, "立即认证");
+        if (certifyView != null && certifyView.isShown()
+                && certifyView.getText().toString().contains("立即认证")) {
+            return certifyView;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (now - certifySearched < 2000) {
+            return null;
+        }
+        certifySearched = now;
+        certifyView = containing(root, "立即认证");
+        return certifyView;
     }
 
     /** 文字里含有 text 的可见控件，按钮文字后面可能跟着箭头之类的符号。 */

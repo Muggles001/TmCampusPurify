@@ -22,6 +22,8 @@ final class DevicePage {
     private static final long UNLOCK_WINDOW_MILLIS = 15000;
     private static final long UNLOCK_STEP_MILLIS = 100;
     private static final long IDLE_STEP_MILLIS = 400;
+    /** 不在设备页时只是等用户进去，慢一点问。 */
+    private static final long AWAY_STEP_MILLIS = 1000;
 
     static final String SCRIPT = """
             (function () {
@@ -65,6 +67,7 @@ final class DevicePage {
               var hooking = setInterval(function () {
                 wrap(window.WindVane);
                 wrap(window.lib && window.lib.windvane);
+                if (window.WindVane && window.WindVane.call && window.WindVane.call.__tm) clearInterval(hooking);
               }, 30);
               setTimeout(function () { clearInterval(hooking); }, 6000);
 
@@ -140,7 +143,7 @@ final class DevicePage {
               };
 
               window.__tmDeviceStep = function (codes, request) {
-                var result = {};
+                var result = { page: /\\/laundry\\/waterDetail/.test(location.pathname) };
                 if (wanted) {
                   result.toggle = wanted;
                   wanted = null;
@@ -156,6 +159,7 @@ final class DevicePage {
             """;
 
     private static final Set<View> WATCHED = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<View> ON_DEVICE_PAGE = Collections.newSetFromMap(new WeakHashMap<>());
 
     private static String query;
     private static String nonce;
@@ -203,7 +207,8 @@ final class DevicePage {
                 if (web.isShown() && (nonce != null || web.hasWindowFocus()) && onWaterSite(web)) {
                     step(web);
                 }
-                web.postDelayed(this, nonce != null ? UNLOCK_STEP_MILLIS : IDLE_STEP_MILLIS);
+                web.postDelayed(this, nonce != null ? UNLOCK_STEP_MILLIS
+                        : ON_DEVICE_PAGE.contains(web) ? IDLE_STEP_MILLIS : AWAY_STEP_MILLIS);
             }
         });
     }
@@ -239,6 +244,14 @@ final class DevicePage {
         }
         try {
             JSONObject result = new JSONObject(value);
+            if (result.optBoolean("page")) {
+                // 刚进设备页，不等下一拍，马上再问一次让固定按钮尽快出现
+                if (ON_DEVICE_PAGE.add(web)) {
+                    web.post(() -> step(web));
+                }
+            } else {
+                ON_DEVICE_PAGE.remove(web);
+            }
             JSONObject toggle = result.optJSONObject("toggle");
             if (toggle != null) {
                 Devices.toggle(web.getContext(), new Devices.Device(toggle.getString("code"),

@@ -10,7 +10,8 @@ import java.util.Deque;
 
 /**
  * 首页加载过程的简要记录，供用户在插件设置里复制给开发者。只记模块类型、入口名称和控件状态，
- * 不记账号信息和链接。存在设置里，重启应用后仍可复制上一次的记录。
+ * 不记账号信息和链接。存在设置里，重启应用后仍可复制上一次的记录。只在调试模式下记录，
+ * 关掉后清除留下的记录。
  */
 final class Diagnostics {
     private static final String KEY = "diagnostics";
@@ -20,12 +21,30 @@ final class Diagnostics {
     private static SharedPreferences prefs;
     private static String previous = "";
 
-    static synchronized void init(Context context) {
-        prefs = context.getSharedPreferences(Option.PREFS, Context.MODE_PRIVATE);
+    private static volatile boolean enabled;
+
+    static synchronized void init(Context context, boolean on) {
+        SharedPreferences store = context.getSharedPreferences(Option.PREFS, Context.MODE_PRIVATE);
+        if (!on) {
+            if (store.contains(KEY)) {
+                store.edit().remove(KEY).apply();
+            }
+            return;
+        }
+        enabled = true;
+        prefs = store;
         previous = prefs.getString(KEY, "");
     }
 
+    /** 调用方拼记录文字前先问一下，关着时连字符串都不用拼。 */
+    static boolean on() {
+        return enabled;
+    }
+
     static synchronized void note(String line) {
+        if (!enabled) {
+            return;
+        }
         long seconds = (SystemClock.elapsedRealtime() - START) / 100;
         LINES.addLast(String.format(java.util.Locale.ROOT, "%5.1fs %s", seconds / 10f, line));
         while (LINES.size() > LIMIT) {

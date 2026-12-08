@@ -83,13 +83,13 @@ public final class Hook implements IXposedHookLoadPackage {
 
     private void install(Context context) {
         prefs = context.getSharedPreferences(Option.PREFS, Context.MODE_PRIVATE);
-        Diagnostics.init(context);
         for (Option option : Option.values()) {
             if (prefs.getBoolean(option.name(), option.defaultOn)) {
                 enabled.add(option);
             }
         }
 
+        Diagnostics.init(context, on(Option.DEBUG));
         hookSettingsEntry();
         hookWebPages();
         hookScreens();
@@ -430,9 +430,16 @@ public final class Hook implements IXposedHookLoadPackage {
         if (on(Option.NOTIFY_POPUP)) {
             blocked.add("NOTIFICATION");
         }
-        // 新手引导指向的入口在精简首页上已经不存在
+        // 新装后的引导会先让用户选校区，这一步要保留；之后的浮层指引指向的入口
+        // 在精简首页上已经不存在，直接当作看过
         if (on(Option.HOME_MINIMAL)) {
-            blocked.add("GUIDE");
+            hook("home.main.guide.HomeGuideSource", "startOverlayGuide", new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam p) throws Throwable {
+                    call(p.thisObject, "finishGuide");
+                    p.setResult(null);
+                }
+            });
         }
         if (blocked.isEmpty()) {
             return;
@@ -507,14 +514,16 @@ public final class Hook implements IXposedHookLoadPackage {
                 // 缓存和联网结果里这两个入口通常一样，跳过第二次赋值，首页就不会闪
                 String entries = describe(kept);
                 if (!entries.isEmpty() && entries.equals(shownEntries.put(p.thisObject, entries))) {
-                    Diagnostics.note("setData unchanged " + modules((List<?>) p.args[0]));
+                    if (Diagnostics.on()) Diagnostics.note("setData unchanged " + modules((List<?>) p.args[0]));
                     p.setResult(null);
                     return;
                 }
                 if (entries.isEmpty()) {
                     shownEntries.remove(p.thisObject);
                 }
-                Diagnostics.note("setData " + modules((List<?>) p.args[0]) + " -> " + modules(kept));
+                if (Diagnostics.on()) {
+                    Diagnostics.note("setData " + modules((List<?>) p.args[0]) + " -> " + modules(kept));
+                }
                 p.args[0] = kept;
             }
         }, List.class);
@@ -529,8 +538,10 @@ public final class Hook implements IXposedHookLoadPackage {
                 // 首页数据一直没来时，把顶栏扫一扫还回去，保证还能扫码
                 if (topScan != null) {
                     root.postDelayed(() -> {
-                        Diagnostics.note("4s: panel " + (HomePanel.isInstalled(root) ? "installed" : "missing")
-                                + " " + HomePanel.describe(root));
+                        if (Diagnostics.on()) {
+                            Diagnostics.note("4s: panel " + (HomePanel.isInstalled(root) ? "installed" : "missing")
+                                    + " " + HomePanel.describe(root));
+                        }
                         if (!HomePanel.isInstalled(root)) {
                             topScan.setVisibility(View.VISIBLE);
                         }
@@ -539,7 +550,7 @@ public final class Hook implements IXposedHookLoadPackage {
             }
         }, View.class);
         hookHomePanel();
-        hookHomeDiagnostics();
+        if (on(Option.DEBUG)) hookHomeDiagnostics();
     }
 
     /** 学校名称按顶栏扫一扫做纵向定位，GONE 会让名称掉出顶栏被裁掉。 */
@@ -645,7 +656,9 @@ public final class Hook implements IXposedHookLoadPackage {
                         return;
                     }
                     List<?> links = (List<?>) p.args[0];
-                    Diagnostics.note("quickLinks " + (links == null ? "null" : titles(links)));
+                    if (Diagnostics.on()) {
+                        Diagnostics.note("quickLinks " + (links == null ? "null" : titles(links)));
+                    }
                     showHomePanel((ViewGroup) p.thisObject, links);
                 }
             }, List.class, "ui.QuickLinkSource", String.class, String.class);
@@ -764,9 +777,15 @@ public final class Hook implements IXposedHookLoadPackage {
         }
     }
 
+    private Set<Integer> quickLinkTypes;
+    private java.lang.reflect.Constructor<?> newItem;
+
     private List<Object> onlyScanAndWater(List<?> modules) throws Throwable {
-        Set<Integer> quickLink = moduleTypes(Collections.singletonList("TYPE_QUICK_LINK"));
-        Class<?> itemClass = type("home.main.bean.HomeListItem");
+        if (newItem == null) {
+            quickLinkTypes = moduleTypes(Collections.singletonList("TYPE_QUICK_LINK"));
+            newItem = type("home.main.bean.HomeListItem").getConstructor(int.class, Object.class);
+        }
+        Set<Integer> quickLink = quickLinkTypes;
         List<Object> kept = new ArrayList<>();
         for (Object module : modules) {
             Object moduleType = call(module, "getType");
@@ -780,12 +799,11 @@ public final class Hook implements IXposedHookLoadPackage {
                     links.add(link);
                 }
             }
-            kept.add(itemClass.getConstructor(int.class, Object.class).newInstance(moduleType, links));
+            kept.add(newItem.newInstance(moduleType, links));
         }
         // 数据里没有快捷入口模块时补一个空的，面板照样装上
         if (kept.isEmpty() && !modules.isEmpty() && !quickLink.isEmpty()) {
-            kept.add(itemClass.getConstructor(int.class, Object.class)
-                    .newInstance(quickLink.iterator().next(), new ArrayList<>()));
+            kept.add(newItem.newInstance(quickLink.iterator().next(), new ArrayList<>()));
         }
         return kept;
     }
@@ -950,9 +968,17 @@ public final class Hook implements IXposedHookLoadPackage {
         return enabled.contains(option);
     }
 
+    private static final Map<Class<?>, Map<String, Method>> METHODS = new ConcurrentHashMap<>();
+
+    /** 首页每次刷新都要对每个入口调几次，查到的方法缓存起来。 */
     private static Object call(Object target, String name) throws Throwable {
-        Method method = target.getClass().getDeclaredMethod(name);
-        method.setAccessible(true);
+        Map<String, Method> methods = METHODS.computeIfAbsent(target.getClass(), type -> new ConcurrentHashMap<>());
+        Method method = methods.get(name);
+        if (method == null) {
+            method = target.getClass().getDeclaredMethod(name);
+            method.setAccessible(true);
+            methods.put(name, method);
+        }
         return method.invoke(target);
     }
 

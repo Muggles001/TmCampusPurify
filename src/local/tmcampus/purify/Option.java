@@ -27,7 +27,9 @@ enum Option {
     PREFETCH("加速", "打开应用后预缓存饮水页面", true, "多用少量流量"),
 
     IOS_STYLE("美化", "iOS 风格界面", true),
-    SHEET("美化", "扫码和支付结果用弹窗显示", true);
+    SHEET("美化", "扫码和支付结果用弹窗显示", true),
+
+    DEBUG("调试", "调试模式", false, "记录首页加载过程，可复制诊断信息");
 
     static final String PREFS = "tm_purify";
 
