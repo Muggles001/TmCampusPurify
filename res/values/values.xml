@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">天猫校园净化</string>
+    <string name="description">天猫校园去广告与界面精简（适配 5.9.0）</string>
+    <string-array name="scope">
+        <item>com.tmall.campus.and</item>
+    </string-array>
+</resources>
