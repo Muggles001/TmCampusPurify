@@ -682,12 +682,16 @@ public final class Hook implements IXposedHookLoadPackage {
                 }
             }
         }
-        // 新注册、未认证的账号拿到的快捷入口可能不含这两个，用上次见过的地址或默认入口补上
+        // 没在列表里选过所在大学时，首页快捷入口里没有饮水，往往也没有扫一扫；
+        // 面板上提示去选，入口先用上次见过的地址或默认入口补上
+        boolean needsCampus = water == null;
         scan = remembered("scan_url", scan, TOP_SCAN);
         water = remembered("water_url", water, WATER_LIST);
-        HomePanel.install(host, scan, water, url -> {
+        HomePanel.install(host, scan, water, needsCampus, url -> {
             if (TOP_SCAN.equals(url)) {
                 clickTopScan(host);
+            } else if (HomePanel.CHOOSE_CAMPUS.equals(url)) {
+                chooseCampus(host);
             } else {
                 openQuickLink(host, url);
             }
@@ -730,6 +734,17 @@ public final class Hook implements IXposedHookLoadPackage {
             prefs.edit().putString(key, seen).apply();
         }
         return seen;
+    }
+
+    /** 和“设置 - 我的校区”一样打开选学校页面。 */
+    private void chooseCampus(View from) {
+        try {
+            Object request = Class.forName("com.didi.drouter.api.DRouter", true, loader)
+                    .getMethod("build", String.class).invoke(null, "/school/choose");
+            request.getClass().getMethod("start", Context.class).invoke(request, from.getContext());
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + "choose campus: " + t);
+        }
     }
 
     /** 顶栏扫一扫藏起来时仍保留点击，交给它走应用自己的扫码流程。 */
