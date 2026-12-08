@@ -61,6 +61,8 @@ final class HomePanel extends LinearLayout {
                 host.getChildAt(i).setVisibility(GONE);
             }
         }
+        // 入口列表为空时应用会把整个入口区收起来，面板跟着看不见
+        host.setVisibility(VISIBLE);
         if (panel == null) {
             panel = new HomePanel(host.getContext(), scanUrl, waterUrl, open, actions);
             host.addView(panel, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
