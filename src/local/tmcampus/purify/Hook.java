@@ -42,6 +42,10 @@ public final class Hook implements IXposedHookLoadPackage {
     private static final String ROOT = "com.tmall.campus.";
     private static final String TAG = "TmCampusPurify: ";
     private static final long[] EARLY_MILLIS = {0, 50, 120, 240, 450, 750, 1200, 1800};
+    /** 首页数据里没有扫一扫时，点面板上的扫一扫等于点顶栏那个。 */
+    private static final String TOP_SCAN = "tm-purify:top-scan";
+    private static final String WATER_LIST = "https://share.confong.cn/app/tmall-xiaoyuan/tmxy-m-share/laundry/"
+            + "deviceList?hideNavigator=true&deviceType=DRINKING_MACHINE";
     private static final Map<String, Integer> IDS = new ConcurrentHashMap<>();
     private static final Map<Class<?>, Method[]> WEB_METHODS = new ConcurrentHashMap<>();
 
@@ -581,7 +585,16 @@ public final class Hook implements IXposedHookLoadPackage {
                 }
             }
         }
-        HomePanel.install(host, scan, water, url -> openQuickLink(host, url), new DeviceList.Actions() {
+        // 新注册、未认证的账号拿到的快捷入口可能不含这两个，用上次见过的地址或默认入口补上
+        scan = remembered("scan_url", scan, TOP_SCAN);
+        water = remembered("water_url", water, WATER_LIST);
+        HomePanel.install(host, scan, water, url -> {
+            if (TOP_SCAN.equals(url)) {
+                clickTopScan(host);
+            } else {
+                openQuickLink(host, url);
+            }
+        }, new DeviceList.Actions() {
             @Override
             public void status(Devices.Device device, Consumer<DeviceApi.Info> done) {
                 DeviceApi.refresh(DeviceApi.mtop(host.getContext(), loader), device, done);
@@ -608,9 +621,30 @@ public final class Hook implements IXposedHookLoadPackage {
                 }
             }
         });
-        final boolean hasScan = scan != null;
-        // 面板里已有扫一扫时收起顶栏的重复按钮；绑定时控件可能还没挂到页面上
-        host.post(() -> showTopScan(host, !hasScan));
+        // 面板里有扫一扫，收起顶栏的重复按钮；绑定时控件可能还没挂到页面上
+        host.post(() -> showTopScan(host, false));
+    }
+
+    private String remembered(String key, String seen, String fallback) {
+        if (seen == null) {
+            return prefs.getString(key, fallback);
+        }
+        if (!seen.equals(prefs.getString(key, null))) {
+            prefs.edit().putString(key, seen).apply();
+        }
+        return seen;
+    }
+
+    /** 顶栏扫一扫藏起来时仍保留点击，交给它走应用自己的扫码流程。 */
+    private static void clickTopScan(View from) {
+        int id = from.getResources().getIdentifier("scan_view", "id", TARGET);
+        for (Object node = from; node instanceof View; node = ((View) node).getParent()) {
+            View scanView = ((View) node).findViewById(id);
+            if (scanView != null) {
+                scanView.performClick();
+                return;
+            }
+        }
     }
 
     private static Activity activityOf(View view) {
@@ -663,6 +697,11 @@ public final class Hook implements IXposedHookLoadPackage {
                 }
             }
             kept.add(itemClass.getConstructor(int.class, Object.class).newInstance(moduleType, links));
+        }
+        // 数据里没有快捷入口模块时补一个空的，面板照样装上
+        if (kept.isEmpty() && !modules.isEmpty() && !quickLink.isEmpty()) {
+            kept.add(itemClass.getConstructor(int.class, Object.class)
+                    .newInstance(quickLink.iterator().next(), new ArrayList<>()));
         }
         return kept;
     }

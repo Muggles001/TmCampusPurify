@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 /**
  * 重新排版的“我的”页，盖在原页面上。数字和名字读原页面控件，点击也转给原控件，
  * 所以登录判断、跳转和埋点都不变。刚打开时先用同样的底色盖住原页面，避免它闪现；几秒内还没
- * 加载出钱包入口就让开，错误页和登录引导照常可见。
+ * 加载出钱包、卡券、地址这一排入口就让开，错误页和登录引导照常可见。
  */
 final class ProfilePage {
     private static final String TAG = "tm-campus-purify-profile";
@@ -93,7 +93,9 @@ final class ProfilePage {
         lastSync = SystemClock.uptimeMillis();
         View list = byId("rv_profile");
         TextView wallet = labelled(list, "钱包");
-        boolean ready = wallet != null && !showOriginal;
+        // 新用户还没开通钱包，这一排只有卡券和地址
+        boolean ready = (wallet != null || labelled(list, "卡券") != null || labelled(list, "地址") != null)
+                && !showOriginal;
         // 页面可能在屏幕外提前创建，从真正看得见时才开始计时
         if (!ready && !waiting && root.getGlobalVisibleRect(onScreen)) {
             waiting = true;
@@ -120,7 +122,8 @@ final class ProfilePage {
         String state = textOf("tv_user_name") + '|' + textOf("tv_campus_name") + '|' + valueOf(wallet)
                 + '|' + valueOf(labelled(list, "卡券")) + '|' + (labelled(list, "地址") != null)
                 + '|' + (labelled(list, "课程表") != null) + '|' + (labelled(list, "投诉反馈") != null)
-                + '|' + unread() + '|' + hasUnpaid + '|' + System.identityHashCode(avatarSource());
+                + '|' + unread() + '|' + hasUnpaid + '|' + System.identityHashCode(avatarSource())
+                + '|' + (certify() != null);
         if (!state.equals(shown)) {
             shown = state;
             // 头像只在重建时复制一份
@@ -172,6 +175,10 @@ final class ProfilePage {
         add(money);
 
         LinearLayout daily = Ui.card(context);
+        // 还没通过学生认证时原页面顶部有“立即认证”，新版里只留这个入口，不搬权益宣传
+        if (certify() != null) {
+            Ui.row(daily, Glyph.code(Ui.BLUE), Ui.BLUE, "学生认证", "去认证", v -> press(certify()));
+        }
         if (hasUnpaid) {
             Ui.row(daily, Glyph.receipt(0xFFE0352B), 0xFFE0352B, "待支付订单", "去支付",
                     v -> press(byId("ll_unpaid_order")));
@@ -245,6 +252,30 @@ final class ProfilePage {
                 return;
             }
         }
+    }
+
+    private TextView certify() {
+        return containing(root, "立即认证");
+    }
+
+    /** 文字里含有 text 的可见控件，按钮文字后面可能跟着箭头之类的符号。 */
+    private static TextView containing(View view, String text) {
+        if (view.getVisibility() != View.VISIBLE || view.getTag() == TAG) {
+            return null;
+        }
+        if (view instanceof TextView) {
+            return ((TextView) view).getText().toString().contains(text) ? (TextView) view : null;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                TextView hit = containing(group.getChildAt(i), text);
+                if (hit != null) {
+                    return hit;
+                }
+            }
+        }
+        return null;
     }
 
     private static TextView labelled(View view, String label) {
