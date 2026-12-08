@@ -3,3 +3,5 @@ build/
 *.idsig
 # 签名私钥只留在本地，丢了就不能覆盖安装旧版本
 *.keystore
+.lspatch/
+out/

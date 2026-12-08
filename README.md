@@ -15,21 +15,24 @@
 ## 安装
 
 - **有 root**：安装模块，在 LSPosed 里勾选天猫校园，然后重启应用。
-- **无 root**：用 [LSPatch](https://github.com/JingMatrix/LSPatch) 集成模式把模块打进原版安装包：
+- **无 root**：准备好原版天猫校园 5.9.0 安装包，运行：
 
   ```bash
-  java -jar lspatch.jar 天猫校园_5.9.0.apk -m TmCampusPurify-4.8.apk -l 2 -o out
+  ./patch.sh 天猫校园_5.9.0.apk
   ```
+
+  脚本会构建模块、下载并校验 [LSPatch](https://github.com/JingMatrix/LSPatch) v1.2，用集成模式把模块打进去，
+  生成 `out/天猫校园_5.9.0_精简免root_<版本>.apk`。免 root 版包含完整的原版应用，所以不在本仓库发布。
 
 ## 构建
 
-需要 JDK 17 和 Android SDK（build-tools 35.0.0、platforms/android-36）。
+需要 JDK 17 和 Android SDK（build-tools 35.0.0、platforms/android-36），生成免 root 版还需要 curl。
 
 ```bash
 ./build.sh
 ```
 
-首次构建会在本目录生成 `sign.keystore`。之后的版本要用同一个签名才能覆盖安装，请自行备份，不要提交到仓库。
+首次构建会在本目录生成 `sign.keystore`，模块和免 root 版都用它签名。之后的版本要用同一个签名才能覆盖安装，请自行备份，不要提交到仓库。
 
 ## 说明
 
