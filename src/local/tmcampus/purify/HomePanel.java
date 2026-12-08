@@ -133,6 +133,23 @@ final class HomePanel extends LinearLayout {
         devices.refresh();
     }
 
+    /** 面板和它往上几层容器的可见性、高度，诊断用。 */
+    static String describe(View root) {
+        View panel = root.findViewWithTag(TAG);
+        if (panel == null) {
+            return "";
+        }
+        StringBuilder text = new StringBuilder();
+        View node = panel;
+        for (int depth = 0; node != null && depth < 6; depth++) {
+            text.append(node.getClass().getSimpleName()).append(':')
+                    .append(node.getVisibility() == VISIBLE ? "v" : node.getVisibility() == GONE ? "g" : "i")
+                    .append(node.getHeight()).append(' ');
+            node = node.getParent() instanceof View ? (View) node.getParent() : null;
+        }
+        return text.toString();
+    }
+
     static boolean isInstalled(View root) {
         return root.findViewWithTag(TAG) != null;
     }

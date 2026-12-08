@@ -83,6 +83,7 @@ public final class Hook implements IXposedHookLoadPackage {
 
     private void install(Context context) {
         prefs = context.getSharedPreferences(Option.PREFS, Context.MODE_PRIVATE);
+        Diagnostics.init(context);
         for (Option option : Option.values()) {
             if (prefs.getBoolean(option.name(), option.defaultOn)) {
                 enabled.add(option);
@@ -506,12 +507,14 @@ public final class Hook implements IXposedHookLoadPackage {
                 // 缓存和联网结果里这两个入口通常一样，跳过第二次赋值，首页就不会闪
                 String entries = describe(kept);
                 if (!entries.isEmpty() && entries.equals(shownEntries.put(p.thisObject, entries))) {
+                    Diagnostics.note("setData unchanged " + modules((List<?>) p.args[0]));
                     p.setResult(null);
                     return;
                 }
                 if (entries.isEmpty()) {
                     shownEntries.remove(p.thisObject);
                 }
+                Diagnostics.note("setData " + modules((List<?>) p.args[0]) + " -> " + modules(kept));
                 p.args[0] = kept;
             }
         }, List.class);
@@ -526,6 +529,8 @@ public final class Hook implements IXposedHookLoadPackage {
                 // 首页数据一直没来时，把顶栏扫一扫还回去，保证还能扫码
                 if (topScan != null) {
                     root.postDelayed(() -> {
+                        Diagnostics.note("4s: panel " + (HomePanel.isInstalled(root) ? "installed" : "missing")
+                                + " " + HomePanel.describe(root));
                         if (!HomePanel.isInstalled(root)) {
                             topScan.setVisibility(View.VISIBLE);
                         }
@@ -534,6 +539,7 @@ public final class Hook implements IXposedHookLoadPackage {
             }
         }, View.class);
         hookHomePanel();
+        hookHomeDiagnostics();
     }
 
     /** 学校名称按顶栏扫一扫做纵向定位，GONE 会让名称掉出顶栏被裁掉。 */
@@ -541,6 +547,82 @@ public final class Hook implements IXposedHookLoadPackage {
         if (view != null) {
             view.setVisibility(View.INVISIBLE);
         }
+    }
+
+    /** 首页数据从哪来、有没有被应用压着没显示。 */
+    private void hookHomeDiagnostics() {
+        hook("home.main.ui.MainFragment", "updateMainRecyclerView", new XC_MethodHook() {
+            @Override
+            protected void beforeHookedMethod(MethodHookParam p) {
+                Diagnostics.note("render " + p.args[1] + " modules=" + ((List<?>) p.args[0]).size());
+            }
+        }, List.class, String.class);
+        hook("home.main.ui.MainFragment", "onResume", new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam p) {
+                try {
+                    Object pending = field(p.thisObject, "pendingHomeData");
+                    Object sea = field(p.thisObject, "seaViewController");
+                    Diagnostics.note("resume pending=" + (pending == null ? "null" : ((List<?>) pending).size())
+                            + " splashScene=" + (sea == null ? "?" : field(sea, "isSplashDynamicScene"))
+                            + " loadingDeferred=" + field(p.thisObject, "loadingDeferred"));
+                } catch (Throwable t) {
+                    Diagnostics.note("resume ? " + t);
+                }
+            }
+        });
+    }
+
+    private static Object field(Object target, String name) throws Exception {
+        java.lang.reflect.Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
+    }
+
+    /** 模块类型名，快捷入口模块后面附上入口名称。 */
+    private String modules(List<?> modules) {
+        StringBuilder text = new StringBuilder("[");
+        try {
+            Map<Integer, String> names = moduleNames();
+            for (Object module : modules) {
+                Object type = call(module, "getType");
+                text.append(names.containsKey(type) ? names.get(type) : String.valueOf(type));
+                Object data = call(module, "getData");
+                if ("QUICK_LINK".equals(names.get(type))) {
+                    text.append(data instanceof List ? titles((List<?>) data)
+                            : "(" + (data == null ? "null" : data.getClass().getSimpleName()) + ")");
+                }
+                text.append(' ');
+            }
+        } catch (Throwable t) {
+            text.append(t);
+        }
+        return text.append(']').toString();
+    }
+
+    private static String titles(List<?> links) {
+        StringBuilder text = new StringBuilder("{");
+        for (Object link : links) {
+            try {
+                text.append(call(link, "getTitle")).append(',');
+            } catch (Throwable t) {
+                text.append(link.getClass().getSimpleName()).append(',');
+            }
+        }
+        return text.append('}').toString();
+    }
+
+    private Map<Integer, String> moduleNames;
+
+    private Map<Integer, String> moduleNames() throws Throwable {
+        if (moduleNames == null) {
+            Map<Integer, String> names = new java.util.HashMap<>();
+            for (Object constant : Class.forName(ROOT + "home.main.HomeModuleType", true, loader).getEnumConstants()) {
+                names.put((Integer) call(constant, "getType"), ((Enum<?>) constant).name().replace("TYPE_", ""));
+            }
+            moduleNames = names;
+        }
+        return moduleNames;
     }
 
     private static String describe(List<Object> modules) throws Throwable {
@@ -562,7 +644,9 @@ public final class Hook implements IXposedHookLoadPackage {
                     if (!"MAIN".equals(((Enum<?>) p.args[1]).name())) {
                         return;
                     }
-                    showHomePanel((ViewGroup) p.thisObject, (List<?>) p.args[0]);
+                    List<?> links = (List<?>) p.args[0];
+                    Diagnostics.note("quickLinks " + (links == null ? "null" : titles(links)));
+                    showHomePanel((ViewGroup) p.thisObject, links);
                 }
             }, List.class, "ui.QuickLinkSource", String.class, String.class);
         } catch (Throwable t) {

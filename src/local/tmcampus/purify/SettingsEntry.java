@@ -35,7 +35,7 @@ import java.util.List;
 final class SettingsEntry {
     private static final String TAG = "tm-campus-purify-entry";
     /** 模块资源在目标进程里读不到，版本号写在这里，和 AndroidManifest 一致。 */
-    private static final String VERSION = "5.0";
+    private static final String VERSION = "5.1";
     private static final int TEXT = 0xFF191919;
     private static final int SECONDARY = 0xFF7A7A7A;
 
@@ -119,6 +119,20 @@ final class SettingsEntry {
         restart.setStateListAnimator(Ui.pressScale());
         restart.setOnClickListener(v -> restart(activity, prefs));
         root.addView(restart, Ui.cardParams(context));
+
+        // 用户反馈首页异常时，复制给开发者看加载过程
+        TextView diagnose = Ui.text(context, "复制诊断信息", 15, Ui.BLUE);
+        diagnose.setGravity(Gravity.CENTER);
+        diagnose.setMinHeight(Ui.dp(context, 44));
+        diagnose.setOnClickListener(v -> {
+            android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                    context.getSystemService(Context.CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("诊断信息",
+                    Diagnostics.report(VERSION, context)));
+            android.widget.Toast.makeText(context, "已复制", android.widget.Toast.LENGTH_SHORT).show();
+        });
+        root.addView(diagnose, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         dialog.setContentView(root);
         Window window = dialog.getWindow();
