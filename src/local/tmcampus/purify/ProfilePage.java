@@ -36,6 +36,9 @@ final class ProfilePage {
     private boolean gaveUp;
     private boolean watchingFocus;
     private boolean trailing;
+    /** 卡券、地址这一排出现的时间。钱包入口可能晚一点才加载出来，等一会儿还没有才提示。 */
+    private long readySince;
+    private static final long WALLET_WAIT_MILLIS = 3000;
     private final Rect onScreen = new Rect();
     private final Runnable trailingSync = () -> {
         trailing = false;
@@ -116,6 +119,12 @@ final class ProfilePage {
         if (!ready) {
             return;
         }
+        long now = SystemClock.uptimeMillis();
+        if (readySince == 0) {
+            readySince = now;
+            root.postDelayed(this::sync, WALLET_WAIT_MILLIS + 50);
+        }
+        boolean walletMissing = wallet == null && now - readySince >= WALLET_WAIT_MILLIS;
         View unpaid = byId("ll_unpaid_order");
         boolean hasUnpaid = unpaid != null && unpaid.getVisibility() == View.VISIBLE && unpaid.getHeight() > 0;
         // 页面每次布局都会回调，内容没变时不重建
@@ -123,16 +132,16 @@ final class ProfilePage {
                 + '|' + valueOf(labelled(list, "卡券")) + '|' + (labelled(list, "地址") != null)
                 + '|' + (labelled(list, "课程表") != null) + '|' + (labelled(list, "投诉反馈") != null)
                 + '|' + unread() + '|' + hasUnpaid + '|' + System.identityHashCode(avatarSource())
-                + '|' + (certify() != null) + '|' + (wallet != null);
+                + '|' + (certify() != null) + '|' + (wallet != null) + '|' + walletMissing;
         if (!state.equals(shown)) {
             shown = state;
             // 头像只在重建时复制一份
             Drawable avatar = avatar();
-            column.post(() -> build(avatar, hasUnpaid));
+            column.post(() -> build(avatar, hasUnpaid, walletMissing));
         }
     }
 
-    private void build(Drawable avatar, boolean hasUnpaid) {
+    private void build(Drawable avatar, boolean hasUnpaid, boolean walletMissing) {
         Context context = root.getContext();
         View list = byId("rv_profile");
         column.removeAllViews();
@@ -171,7 +180,7 @@ final class ProfilePage {
         LinearLayout money = Ui.card(context);
         if (labelled(list, "钱包") != null) {
             entry(money, list, "钱包", Glyph.wallet(0xFF1F9D49), 0xFF1F9D49);
-        } else {
+        } else if (walletMissing) {
             // 钱包、首页的饮水入口都要在列表里选过所在大学才会出现，用定位带出的学校不算
             Ui.row(money, Glyph.wallet(0xFF1F9D49), 0xFF1F9D49, "钱包", "先选所在大学",
                     v -> Hook.chooseCampus(v.getContext()));

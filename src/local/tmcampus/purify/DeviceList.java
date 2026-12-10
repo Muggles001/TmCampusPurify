@@ -78,6 +78,13 @@ final class DeviceList extends LinearLayout {
         return dragging;
     }
 
+    /** 松手的动画没放完就被移出页面时，结束回调不会再来，这里把状态复位。 */
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        dragging = false;
+    }
+
     /** 列表里是不是正好这些设备、这个顺序。 */
     boolean shows(List<Devices.Device> other) {
         if (other.size() != devices.size()) {
