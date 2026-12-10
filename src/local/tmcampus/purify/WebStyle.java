@@ -228,8 +228,9 @@ final class WebStyle {
                   root.style.setProperty('--tm-gap', rest + 'px');
                 }
               };
-              // 顶部安全区高度、余额和优惠券都是后来才定的，且不一定引起节点变化
-              setInterval(fit, 500);
+              // 顶部安全区高度、余额和优惠券都是后来才定的，且不一定引起节点变化，
+              // 所以在设备使用页上每半秒量一次；其他页面不开
+              var fitting = 0;
               addEventListener('resize', fit);
               // “刚进页面”持续几秒，碰一下屏幕就结束：用户操作引起的加载要立刻有反馈
               var settling = 0;
@@ -243,6 +244,12 @@ final class WebStyle {
                 if (found !== page) {
                   page = found;
                   mark('tm-scrolled', false);
+                  var device = !!found && found.matches('[class*="waterContainer--"]');
+                  if (device && !fitting) fitting = setInterval(fit, 500);
+                  if (!device && fitting) {
+                    clearInterval(fitting);
+                    fitting = 0;
+                  }
                   if (found && found.matches('[class*="deviceListPage--"],[class*="waterContainer--"]')) {
                     clearTimeout(settling);
                     mark('tm-entering', true);
